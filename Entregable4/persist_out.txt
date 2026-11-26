@@ -1,0 +1,38 @@
+==========================================================
+ VFS-URP -- Sistema de Archivos simulado (i-nodos + ACL)
+ IF 0702 - Entregable 4 - Sistemas Operativos URP 2026-II
+==========================================================
+Escriba 'help' para ver los comandos. 'mkfs' crea el disco virtual.
+
+(invitado)@vfs:/$ mount: 'vfs.disk' montado en / (write-through).
+Superbloque: magic=0x56465331 v1 | bloque=512 B | bloques=256
+  bitmap@1  inodos@2 (64)  ACL@10  diario@12  datos@14 (242)
+  libres=230  inodos_usados=13  diario=limpio
+Bitacora: 885 caracteres de auditoria recuperados.
+(invitado)@vfs:/$ Autenticacion correcta: ana (uid=1000 gid=1000).
+ana@vfs:/$ Hola, soy ana. Este archivo vive en el disco virtual.
+ana@vfs:/$ cwd = /home/ana
+ana@vfs:/home/ana$ /home/ana
+ana@vfs:/home/ana$ .:
+-rw-r--r--   1 ana          54  notas.txt
+(1 entradas)
+ana@vfs:/home/ana$ Inodo 12  tipo=0x8000  modo -rw-r--r-- (0644 permisos)  uid=ana(1000) gid=1000
+  tamano=54 B  enlaces=1  mtime=1795652431  ctime=1795652431
+  directos: 18 0 0 0 0 0 0 0 0 0 0 0
+  indirecto_simple=0  indirecto_doble=0  ACL=(vacia)
+ana@vfs:/home/ana$ Tabla de inodos:
+ INO TIPO  MODO  UID   SIZE   NLINK  DIRECTOS
+   1  d   040755 root     512    1    20 
+   2  d   040755 root     512    1    21 
+   3  -   0100644 root      51    1    14 
+   4  -   0100600 root      49    1    15 
+   5  d   040755 root     512    1    22 
+   6  d   040700 ana      512    1    23 
+   7  d   040700 bob      512    1    24 
+   8  d   040700 carla      0    1    
+   9  d   040777 root     512    1    25 
+  10  -   0100666 root      43    1    16 
+  11  -   0100600 root      35    1    17 
+  12  -   0100644 ana       54    1    18 
+  13  -   0100640 bob       44    1    19 
+ana@vfs:/home/ana$ Saliendo de VFS-URP. Estado persistido.

@@ -35,6 +35,9 @@ def main():
                 builtin_write(args)
             elif command in ["myenv", "getenv"]:
                 builtin_env(args)
+            elif command == "vfs":
+                # Entregable 4: sistema de archivos simulado lanzado desde MyShell
+                execute_external_command(["./Entregable4/vfs"] + args[1:])
             else:
                 execute_external_command(args)
 

@@ -1,0 +1,9 @@
+mount
+login ana ana123
+cat /home/ana/notas.txt
+cd /home/ana
+pwd
+ls -l
+stat notas.txt
+inodes
+exit

@@ -1,0 +1,45 @@
+(invitado)|buscar_ruta   |/etc/shadow                 |DENY
+(invitado)|crear_entrada |/shared/prueba              |DENY
+ana     |login         |ana                         |ALLOW
+ana     |crear_entrada |/shared/secreto.txt         |ALLOW
+ana     |touch         |/shared/secreto.txt         |ALLOW
+ana     |buscar_ruta   |/shared/secreto.txt         |ALLOW
+ana     |escribir      |/shared/secreto.txt         |ALLOW
+ana     |write         |/shared/secreto.txt         |ALLOW
+ana     |buscar_ruta   |/shared/secreto.txt         |ALLOW
+ana     |chmod         |/shared/secreto.txt         |ALLOW
+ana     |buscar_ruta   |/shared/secreto.txt         |ALLOW
+ana     |leer_archivo  |/shared/secreto.txt         |ALLOW
+ana     |logout        |ana                         |ALLOW
+bob     |login         |bob                         |ALLOW
+bob     |buscar_ruta   |/shared/secreto.txt         |ALLOW
+ana     |login         |ana                         |ALLOW
+ana     |leer_directorio|/                           |ALLOW
+ana     |buscar_ruta   |/home/ana                   |ALLOW
+ana     |cd            |/home/ana                   |ALLOW
+ana     |buscar_ruta   |/home/ana                   |ALLOW
+ana     |leer_directorio|.                           |ALLOW
+ana     |buscar_ruta   |/home/ana/notas.txt         |ALLOW
+ana     |buscar_ruta   |/home/ana/notas.txt         |ALLOW
+ana     |buscar_ruta   |/home/ana/notas.txt         |ALLOW
+ana     |buscar_ruta   |/home/ana/notas.txt         |ALLOW
+ana     |leer_archivo  |notas.txt                   |ALLOW
+ana     |buscar_ruta   |/etc/shadow                 |ALLOW
+ana     |leer_archivo  |/etc/shadow                 |DENY
+ana     |buscar_ruta   |/shared/confidencial.txt    |ALLOW
+ana     |leer_archivo  |/shared/confidencial.txt    |DENY
+ana     |login         |ana                         |ALLOW
+ana     |buscar_ruta   |/home/ana                   |ALLOW
+ana     |crear_entrada |/home/ana/grande.txt        |ALLOW
+ana     |touch         |/home/ana/grande.txt        |ALLOW
+ana     |buscar_ruta   |/home/ana/grande.txt        |ALLOW
+ana     |buscar_ruta   |/home/ana/grande.txt        |ALLOW
+ana     |escribir      |/home/ana/grande.txt        |ALLOW
+ana     |write         |/home/ana/grande.txt        |ALLOW
+ana     |buscar_ruta   |/home/ana/grande.txt        |ALLOW
+ana     |buscar_ruta   |/home/ana/grande.txt        |ALLOW
+ana     |buscar_ruta   |/home/ana/grande.txt        |ALLOW
+ana     |buscar_ruta   |/home/ana/grande.txt        |ALLOW
+ana     |leer_archivo  |/home/ana/grande.txt        |ALLOW
+ana     |buscar_ruta   |/home/ana                   |ALLOW
+ana     |crear_entrada |/home/ana/d                 |ALLOW
