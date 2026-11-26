@@ -71,6 +71,12 @@ Las credenciales se guardan como hash con salt (por ejemplo,
 `ana:AN:3024AC0CF8EC1B20`); el comando `users` muestra la tabla sin revelar
 passwords.
 
+## Documentación de la entrega
+
+En `documentacion/` se incluyen el informe técnico (`INFORME_ENTREGABLE_4.docx`
+y su PDF) y la presentación (`PRESENTACION_ENTREGABLE_4.pptx`), ambos en
+español y con el mismo estilo que las entregas anteriores.
+
 ## Archivos incluidos
 
 - `vfs.c` — implementación completa del FS y del intérprete de comandos.
