@@ -1,0 +1,40 @@
+==========================================================
+ VFS-URP -- Sistema de Archivos simulado (i-nodos + ACL)
+ IF 0702 - Entregable 4 - Sistemas Operativos URP 2026-II
+==========================================================
+Escriba 'help' para ver los comandos. 'mkfs' crea el disco virtual.
+
+(invitado)@vfs:/$ mkfs: disco virtual 'vfs.disk' creado (256 bloques x 512 B = 128 KB)
+       64 inodos, 230 bloques de datos libres, 12 entradas iniciales
+Superbloque: magic=0x56465331 v1 | bloque=512 B | bloques=256
+  bitmap@1  inodos@2 (64)  ACL@10  diario@12  datos@14 (242)
+  libres=230  inodos_usados=13  diario=limpio
+(invitado)@vfs:/$ mount: 'vfs.disk' montado en / (write-through).
+Superbloque: magic=0x56465331 v1 | bloque=512 B | bloques=256
+  bitmap@1  inodos@2 (64)  ACL@10  diario@12  datos@14 (242)
+  libres=230  inodos_usados=13  diario=limpio
+Bitacora: 0 caracteres de auditoria recuperados.
+(invitado)@vfs:/$ [MONITOR] DENEGADO: 'buscar_ruta' requiere sesion activa (login).
+cat: no existe: /etc/shadow
+(invitado)@vfs:/$ [MONITOR] DENEGADO: 'crear_entrada' requiere sesion activa (login).
+(invitado)@vfs:/$ Autenticacion correcta: ana (uid=1000 gid=1000).
+ana@vfs:/$ Creado archivo 'secreto.txt' -> inodo 14
+ana@vfs:/$ Escrito en '/shared/secreto.txt' (13 bytes totales).
+ana@vfs:/$ chmod: '/shared/secreto.txt' ahora tiene modo 0600
+ana@vfs:/$ contenido ACL
+ana@vfs:/$ Sesion cerrada.
+(invitado)@vfs:/$ Autenticacion correcta: bob (uid=1001 gid=1001).
+bob@vfs:/$ [MONITOR] DENEGADO: bob quiere lectura sobre /shared/secreto.txt (-rw-------, uid=ana, effective=000)
+bob@vfs:/$ [MONITOR] DENEGADO: bob quiere escritura sobre /shared/secreto.txt (-rw-------, uid=ana, effective=000)
+bob@vfs:/$ chown: permiso denegado: solo root puede cambiar el propietario.
+bob@vfs:/$ [MONITOR] DENEGADO: bob quiere escritura sobre /shared/secreto.txt (-rw-------, uid=ana, effective=000)
+bob@vfs:/$ Sesion cerrada.
+(invitado)@vfs:/$ Autenticacion correcta: root (uid=0 gid=0).
+root@vfs:/$ ACL de '/shared/secreto.txt': (vacia)
+root@vfs:/$ ACL actualizada: /shared/secreto.txt -> bob = 004
+root@vfs:/$ Sesion cerrada.
+(invitado)@vfs:/$ Autenticacion correcta: bob (uid=1001 gid=1001).
+bob@vfs:/$ ACL de '/shared/secreto.txt': bob=r-- 
+bob@vfs:/$ contenido ACL
+bob@vfs:/$ bob (uid=1001 gid=1001) [autenticado]
+bob@vfs:/$ Saliendo de VFS-URP. Estado persistido.

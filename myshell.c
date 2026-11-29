@@ -24,8 +24,15 @@ void clean_quotes(char *str) {
 }
 
 
+/* helper para satisfacer warn_unused_result de write() */
+static void safe_write(int fd, const void *buf, size_t n) {
+    ssize_t written = write(fd, buf, n);
+    (void)written;
+}
+
 void handle_sigint(int sig) {
-    write(1, "\n[MyShell-C] Presione 'exit' para salir > ", 41);
+    (void)sig;
+    safe_write(1, "\n[MyShell-C] Presione 'exit' para salir > ", 41);
 }
 
 
@@ -47,7 +54,7 @@ void builtin_cat(char **args) {
     ssize_t bytes_read;
     
     while ((bytes_read = read(fd, buffer, sizeof(buffer))) > 0) {
-        write(1, buffer, bytes_read);
+        safe_write(1, buffer, (size_t)bytes_read);
     }
     
     if (bytes_read < 0) {
@@ -76,10 +83,10 @@ void builtin_write(char **args) {
         char temp[1024];
         strcpy(temp, args[i]);
         clean_quotes(temp);
-        write(fd, temp, strlen(temp));
-        if (args[i+1] != NULL) write(fd, " ", 1);
+        safe_write(fd, temp, strlen(temp));
+        if (args[i+1] != NULL) safe_write(fd, " ", 1);
     }
-    write(fd, "\n", 1);
+    safe_write(fd, "\n", 1);
     
     close(fd);
     printf("Archivo '%s' escrito exitosamente mediante llamadas al kernel.\n", args[1]);
@@ -100,6 +107,23 @@ void builtin_env(char **args) {
             fprintf(stderr, "myshell: variable '%s' no definida\n", args[1]);
         }
     }
+}
+
+
+void execute_external_command(char **args);
+
+/* Entregable 4: lanza el sistema de archivos simulado desde el shell inicial */
+void builtin_vfs(char **args) {
+    char *vargs[MAX_ARGS];
+    vargs[0] = "./Entregable4/vfs";
+    int n = 1;
+    for (int i = 1; args[i] != NULL && n < MAX_ARGS - 1; i++) {
+        vargs[n++] = args[i];
+    }
+    vargs[n] = NULL;
+    printf("[MyShell] Iniciando VFS-URP (Entregable 4)...\n");
+    execute_external_command(vargs);
+    printf("[MyShell] VFS-URP finalizo; se reanuda el shell inicial.\n");
 }
 
 
@@ -171,6 +195,8 @@ int main() {
             builtin_write(args);
         } else if (strcmp(args[0], "myenv") == 0 || strcmp(args[0], "getenv") == 0) {
             builtin_env(args);
+        } else if (strcmp(args[0], "vfs") == 0) {
+            builtin_vfs(args);
         } else {
             execute_external_command(args);
         }

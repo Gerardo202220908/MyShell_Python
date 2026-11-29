@@ -1,0 +1,29 @@
+===============================================================================
+EVIDENCIA: DEMOSTRACION INTEGRADA DESDE MYSHELL (ENTREGABLE 4)
+===============================================================================
+Comandos ejecutados en WSL Ubuntu (desde ~/MyShell_Python):
+
+  $ gcc -Wall -Wextra -Werror -O2 -std=c11 myshell.c -o myshell
+  $ ./myshell < Entregable4/integration_test.txt
+
+Contenido de Entregable4/integration_test.txt:
+  vfs
+  exit
+  exit
+
+Salida obtenida (idéntica para la versión C; en Python se omite la línea
+"[MyShell] Iniciando/Finalizo" porque main.py despacha directamente):
+
+lenovo@myshell-c:/home/lenovo/MyShell_Python$ ==========================================================
+ VFS-URP -- Sistema de Archivos simulado (i-nodos + ACL)
+ IF 0702 - Entregable 4 - Sistemas Operativos URP 2026-II
+==========================================================
+Escriba 'help' para ver los comandos. 'mkfs' crea el disco virtual.
+
+(invitado)@vfs:/$ [MyShell] Iniciando VFS-URP (Entregable 4)...
+[MyShell] VFS-URP finalizo; se reanuda el shell inicial.
+lenovo@myshell-c:/home/lenovo/MyShell_Python$ Saliendo de MyShell...
+
+Conclusión: el comando 'vfs' se ejecuta como parte del shell inicial y, al
+salir del FS con 'exit', el control vuelve al prompt de MyShell (misma sesión,
+sin haber ejecutado un ejecutable externo desde el prompt).

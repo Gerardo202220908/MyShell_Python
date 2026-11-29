@@ -1,0 +1,25 @@
+mkfs
+mount
+cat /etc/shadow
+mkdir /shared/prueba
+login ana ana123
+touch /shared/secreto.txt
+write /shared/secreto.txt "contenido ACL"
+chmod 600 /shared/secreto.txt
+cat /shared/secreto.txt
+logout
+login bob bob123
+cat /shared/secreto.txt
+chmod 600 /shared/secreto.txt
+chown bob /shared/secreto.txt
+setacl /shared/secreto.txt bob r
+logout
+login root root123
+getacl /shared/secreto.txt bob
+setacl /shared/secreto.txt bob r
+logout
+login bob bob123
+getacl /shared/secreto.txt bob
+cat /shared/secreto.txt
+whoami
+exit

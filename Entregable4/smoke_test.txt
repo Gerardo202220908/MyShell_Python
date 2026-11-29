@@ -1,0 +1,39 @@
+mkfs
+mount
+super
+login ana ana123
+pwd
+ls -l /
+ls -l /home/ana
+cat /home/ana/notas.txt
+cat /etc/shadow
+cat /shared/confidencial.txt
+logout
+login root root123
+getacl /shared/confidencial.txt ana
+setacl /shared/confidencial.txt ana r
+ls -l /shared
+logout
+login ana ana123
+cat /shared/confidencial.txt
+mkdir /home/ana/proyecto
+touch /home/ana/proyecto/apunte.txt
+write /home/ana/proyecto/apunte.txt "Hola mundo desde el VFS"
+append /home/ana/proyecto/apunte.txt "Segunda linea"
+cat /home/ana/proyecto/apunte.txt
+stat /home/ana/proyecto/apunte.txt
+chmod 600 /home/ana/proyecto/apunte.txt
+ln /home/ana/proyecto/apunte.txt /home/ana/proyecto/enlace.txt
+stat /home/ana/proyecto/enlace.txt
+ls -l /home/ana/proyecto
+df
+bitmap
+inodes
+journal
+rm /home/ana/proyecto/enlace.txt
+rm /home/ana/proyecto/apunte.txt
+rmdir /home/ana/proyecto
+ls -l /home/ana
+sync
+unmount
+exit
