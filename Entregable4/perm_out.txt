@@ -5,18 +5,17 @@
 Escriba 'help' para ver los comandos. 'mkfs' crea el disco virtual.
 
 (invitado)@vfs:/$ mkfs: disco virtual 'vfs.disk' creado (256 bloques x 512 B = 128 KB)
-       64 inodos, 230 bloques de datos libres, 12 entradas iniciales
+       64 inodos, 224 bloques de datos libres, 12 entradas iniciales
 Superbloque: magic=0x56465331 v1 | bloque=512 B | bloques=256
-  bitmap@1  inodos@2 (64)  ACL@10  diario@12  datos@14 (242)
-  libres=230  inodos_usados=13  diario=limpio
+  bitmap@1  inodos@2 (64)  ACL@10  diario@12  datos@20 (236)
+  libres=224  inodos_usados=13  bitacora=0 B
 (invitado)@vfs:/$ mount: 'vfs.disk' montado en / (write-through).
 Superbloque: magic=0x56465331 v1 | bloque=512 B | bloques=256
-  bitmap@1  inodos@2 (64)  ACL@10  diario@12  datos@14 (242)
-  libres=230  inodos_usados=13  diario=limpio
+  bitmap@1  inodos@2 (64)  ACL@10  diario@12  datos@20 (236)
+  libres=224  inodos_usados=13  bitacora=0 B
 Bitacora: 0 caracteres de auditoria recuperados.
 (invitado)@vfs:/$ [MONITOR] DENEGADO: 'buscar_ruta' requiere sesion activa (login).
-cat: no existe: /etc/shadow
-(invitado)@vfs:/$ [MONITOR] DENEGADO: 'crear_entrada' requiere sesion activa (login).
+(invitado)@vfs:/$ [MONITOR] DENEGADO: 'buscar_ruta' requiere sesion activa (login).
 (invitado)@vfs:/$ Autenticacion correcta: ana (uid=1000 gid=1000).
 ana@vfs:/$ Creado archivo 'secreto.txt' -> inodo 14
 ana@vfs:/$ Escrito en '/shared/secreto.txt' (13 bytes totales).
@@ -25,9 +24,9 @@ ana@vfs:/$ contenido ACL
 ana@vfs:/$ Sesion cerrada.
 (invitado)@vfs:/$ Autenticacion correcta: bob (uid=1001 gid=1001).
 bob@vfs:/$ [MONITOR] DENEGADO: bob quiere lectura sobre /shared/secreto.txt (-rw-------, uid=ana, effective=000)
-bob@vfs:/$ [MONITOR] DENEGADO: bob quiere escritura sobre /shared/secreto.txt (-rw-------, uid=ana, effective=000)
+bob@vfs:/$ chmod: permiso denegado: solo el propietario o root pueden hacerlo.
 bob@vfs:/$ chown: permiso denegado: solo root puede cambiar el propietario.
-bob@vfs:/$ [MONITOR] DENEGADO: bob quiere escritura sobre /shared/secreto.txt (-rw-------, uid=ana, effective=000)
+bob@vfs:/$ setacl: permiso denegado: solo el propietario o root pueden hacerlo.
 bob@vfs:/$ Sesion cerrada.
 (invitado)@vfs:/$ Autenticacion correcta: root (uid=0 gid=0).
 root@vfs:/$ ACL de '/shared/secreto.txt': (vacia)

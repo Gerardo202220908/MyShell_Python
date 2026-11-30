@@ -1,45 +1,52 @@
-(invitado)|buscar_ruta   |/etc/shadow                 |DENY
-(invitado)|crear_entrada |/shared/prueba              |DENY
-ana     |login         |ana                         |ALLOW
-ana     |crear_entrada |/shared/secreto.txt         |ALLOW
-ana     |touch         |/shared/secreto.txt         |ALLOW
-ana     |buscar_ruta   |/shared/secreto.txt         |ALLOW
-ana     |escribir      |/shared/secreto.txt         |ALLOW
-ana     |write         |/shared/secreto.txt         |ALLOW
-ana     |buscar_ruta   |/shared/secreto.txt         |ALLOW
-ana     |chmod         |/shared/secreto.txt         |ALLOW
-ana     |buscar_ruta   |/shared/secreto.txt         |ALLOW
-ana     |leer_archivo  |/shared/secreto.txt         |ALLOW
-ana     |logout        |ana                         |ALLOW
-bob     |login         |bob                         |ALLOW
-bob     |buscar_ruta   |/shared/secreto.txt         |ALLOW
-ana     |login         |ana                         |ALLOW
-ana     |leer_directorio|/                           |ALLOW
-ana     |buscar_ruta   |/home/ana                   |ALLOW
-ana     |cd            |/home/ana                   |ALLOW
-ana     |buscar_ruta   |/home/ana                   |ALLOW
-ana     |leer_directorio|.                           |ALLOW
-ana     |buscar_ruta   |/home/ana/notas.txt         |ALLOW
-ana     |buscar_ruta   |/home/ana/notas.txt         |ALLOW
-ana     |buscar_ruta   |/home/ana/notas.txt         |ALLOW
-ana     |buscar_ruta   |/home/ana/notas.txt         |ALLOW
-ana     |leer_archivo  |notas.txt                   |ALLOW
-ana     |buscar_ruta   |/etc/shadow                 |ALLOW
-ana     |leer_archivo  |/etc/shadow                 |DENY
-ana     |buscar_ruta   |/shared/confidencial.txt    |ALLOW
-ana     |leer_archivo  |/shared/confidencial.txt    |DENY
-ana     |login         |ana                         |ALLOW
-ana     |buscar_ruta   |/home/ana                   |ALLOW
-ana     |crear_entrada |/home/ana/grande.txt        |ALLOW
-ana     |touch         |/home/ana/grande.txt        |ALLOW
-ana     |buscar_ruta   |/home/ana/grande.txt        |ALLOW
-ana     |buscar_ruta   |/home/ana/grande.txt        |ALLOW
-ana     |escribir      |/home/ana/grande.txt        |ALLOW
-ana     |write         |/home/ana/grande.txt        |ALLOW
-ana     |buscar_ruta   |/home/ana/grande.txt        |ALLOW
-ana     |buscar_ruta   |/home/ana/grande.txt        |ALLOW
-ana     |buscar_ruta   |/home/ana/grande.txt        |ALLOW
-ana     |buscar_ruta   |/home/ana/grande.txt        |ALLOW
-ana     |leer_archivo  |/home/ana/grande.txt        |ALLOW
-ana     |buscar_ruta   |/home/ana                   |ALLOW
-ana     |crear_entrada |/home/ana/d                 |ALLOW
+ana       |login           |ana                                 |ALLOW
+ana       |leer_directorio |/                                   |ALLOW
+ana       |cd              |/home/ana                           |ALLOW
+ana       |leer_directorio |.                                   |ALLOW
+ana       |leer_archivo    |notas.txt                           |ALLOW
+ana       |leer_archivo    |/etc/shadow                         |DENY
+ana       |leer_archivo    |/shared/confidencial.txt            |DENY
+ana       |logout          |ana                                 |ALLOW
+root      |login           |root                                |ALLOW
+root      |setacl          |/shared/confidencial.txt            |ALLOW
+root      |logout          |root                                |ALLOW
+ana       |login           |ana                                 |ALLOW
+ana       |leer_archivo    |/shared/confidencial.txt            |ALLOW
+ana       |crear_entrada   |/shared/ana.txt                     |ALLOW
+ana       |touch           |/shared/ana.txt                     |ALLOW
+ana       |logout          |ana                                 |ALLOW
+bob       |login           |bob                                 |ALLOW
+bob       |buscar_ruta     |/home/ana/notas.txt                 |DENY
+bob       |buscar_ruta     |/home/ana/notas.txt                 |DENY
+bob       |eliminar_entrada|/shared/ana.txt                     |ALLOW
+bob       |eliminar_sticky |/shared/ana.txt                     |DENY
+bob       |logout          |bob                                 |ALLOW
+ana       |login           |ana                                 |ALLOW
+ana       |eliminar_entrada|/shared/ana.txt                     |ALLOW
+ana       |rm              |/shared/ana.txt                     |ALLOW
+ana       |crear_entrada   |/home/ana/proyecto                  |ALLOW
+ana       |mkdir           |/home/ana/proyecto                  |ALLOW
+ana       |crear_entrada   |/home/ana/proyecto/apunte.txt       |ALLOW
+ana       |touch           |/home/ana/proyecto/apunte.txt       |ALLOW
+ana       |escribir        |/home/ana/proyecto/apunte.txt       |ALLOW
+ana       |write           |/home/ana/proyecto/apunte.txt       |ALLOW
+ana       |anexar          |/home/ana/proyecto/apunte.txt       |ALLOW
+ana       |append          |/home/ana/proyecto/apunte.txt       |ALLOW
+ana       |leer_archivo    |/home/ana/proyecto/apunte.txt       |ALLOW
+ana       |crear_enlace    |/home/ana/proyecto/enlace.txt       |ALLOW
+ana       |ln              |/home/ana/proyecto/enlace.txt       |ALLOW
+ana       |chmod           |/home/ana/proyecto/apunte.txt       |ALLOW
+ana       |eliminar_entrada|/home/ana/proyecto                  |ALLOW
+ana       |eliminar_entrada|/home/ana/proyecto/enlace.txt       |ALLOW
+ana       |rm              |/home/ana/proyecto/enlace.txt       |ALLOW
+ana       |eliminar_entrada|/home/ana/proyecto/apunte.txt       |ALLOW
+ana       |rm              |/home/ana/proyecto/apunte.txt       |ALLOW
+ana       |eliminar_entrada|/home/ana/proyecto                  |ALLOW
+ana       |rmdir           |/home/ana/proyecto                  |ALLOW
+ana       |leer_directorio |/home/ana                           |ALLOW
+ana       |logout          |ana                                 |ALLOW
+(invitado)|buscar_ruta     |/etc                                |DENY
+(invitado)|buscar_ruta     |/etc/shadow                         |DENY
+ana       |login           |ana                                 |ALLOW
+ana       |leer_archivo    |/home/ana/notas.txt                 |ALLOW
+ana       |cd              |/home/ana                           |ALLOW
+ana       |leer_directorio |.                                   |ALLOW

@@ -19,6 +19,15 @@ getacl /shared/confidencial.txt ana
 logout
 login ana ana123
 cat /shared/confidencial.txt
+touch /shared/ana.txt
+logout
+login bob bob123
+cat /home/ana/notas.txt
+chmod 777 /home/ana/notas.txt
+rm /shared/ana.txt
+logout
+login ana ana123
+rm /shared/ana.txt
 mkdir /home/ana/proyecto
 touch /home/ana/proyecto/apunte.txt
 write /home/ana/proyecto/apunte.txt "Tema 4: sistemas de archivos"
@@ -33,8 +42,10 @@ rm /home/ana/proyecto/apunte.txt
 rmdir /home/ana/proyecto
 ls -l /home/ana
 inodes
-journal
+logout
+chmod 777 /etc
 cat /etc/shadow
+journal
 sync
 unmount
 exit

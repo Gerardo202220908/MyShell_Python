@@ -1,0 +1,41 @@
+bash run_regresion.sh
+T1  invitado no puede chmod/setacl (antes: ALLOW sin sesion)
+  [PASS] chmod y setacl de invitado denegados por el monitor
+  [PASS] /etc conserva modo 0755
+  [PASS] /etc sin ACL
+T2  bob no atraviesa /home/ana (antes: leia notas.txt)
+  [PASS] bob NO lee notas de ana
+  [PASS] monitor deniega ejecucion
+T3  la bitacora no se detiene (antes: solo ~15 eventos)
+  [PASS] journal conserva el evento mas reciente (bob)
+  [PASS] auditoria_seguridad.txt registra todo (94 lineas)
+  [PASS] la bitacora persiste en disco tras remount
+T4  disco lleno no se cae (antes: buffer overflow / abort)
+  [PASS] termina con codigo 0 (sin abort)
+  [PASS] informa disco sin bloques libres
+  [PASS] tras liberar espacio vuelve a escribir
+  [PASS] sin overflow
+T5  sticky bit en /shared
+  [PASS] /shared muestra 't'
+  [PASS] bob no borra archivo ajeno
+  [PASS] la duena si lo borra
+T6  ACL: concede y restringe
+  [PASS] lectura denegada antes y despues de ACL '---'
+  [PASS] ACL r permite leer
+  [PASS] ACL r no permite escribir
+T7  no se filtra la existencia de archivos ajenos
+  [PASS] no dice 'ya existe'
+  [PASS] dice DENEGADO
+T8  chmod/setacl solo propietario o root
+  [PASS] ambas operaciones denegadas a no propietario
+T9  mensajes: invitado no ve 'no existe' enganoso
+  [PASS] sin 'no existe'
+  [PASS] pide login
+T10 nombre demasiado largo
+  [PASS] informa nombre largo
+T11 persistencia entre procesos
+  [PASS] archivo sobrevive a un nuevo mount
+T12 ACL llena (max 4 entradas) lo informa
+  [PASS] 3 entradas aceptadas
+
+RESULTADO: 26 pruebas OK, 0 fallidas

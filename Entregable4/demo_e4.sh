@@ -4,7 +4,7 @@
 #   ./myshell
 #   myshell$ vfs
 #   vfs$ mkfs
-#   vfs$ ... (comandos de esta demo)
+#   vfs$ ... (comandos de esta demo; la secuencia exacta esta en demo_comandos.txt)
 #
 # Tambien puede ejecutarse directamente:  ./Entregable4/demo_e4.sh
 set -eu
@@ -23,14 +23,14 @@ Parte 1 - Estructura del disco virtual y formateo
 
 Parte 2 - Navegacion, metadatos y lectura
   6. login ana ana123           -> autenticacion con hash salt+password
-  7. ls -l /                    -> jerarquia de directorios
+  7. ls -l /                    -> jerarquia (note /shared con sticky bit: t)
   8. cd /home/ana
   9. pwd
  10. ls -l
  11. stat notas.txt             -> inodo, timestamps, punteros directos
  12. cat notas.txt
 
-Parte 3 - Control de acceso
+Parte 3 - Control de acceso (ACL)
  13. cat /etc/shadow            -> DENEGADO: archivo de root modo 0600
  14. cat /shared/confidencial.txt -> DENEGADO: sin permiso UNIX ni ACL
  15. logout
@@ -41,26 +41,39 @@ Parte 3 - Control de acceso
  20. login ana ana123
  21. cat /shared/confidencial.txt -> PERMITIDO por ACL (no por modo UNIX)
 
+Parte 3b - Aislamiento entre usuarios
+ 22. touch /shared/ana.txt
+ 23. logout
+ 24. login bob bob123
+ 25. cat /home/ana/notas.txt    -> DENEGADO: sin permiso x en /home/ana
+ 26. chmod 777 /home/ana/notas.txt -> DENEGADO: solo propietario o root
+ 27. rm /shared/ana.txt         -> DENEGADO: sticky bit en /shared
+ 28. logout
+ 29. login ana ana123
+ 30. rm /shared/ana.txt         -> PERMITIDO: es la duena
+
 Parte 4 - Operaciones de directorios y enlaces (rubrica: 4 pts)
- 22. mkdir /home/ana/proyecto
- 23. touch /home/ana/proyecto/apunte.txt
- 24. write /home/ana/proyecto/apunte.txt "Tema 4: sistemas de archivos"
- 25. append /home/ana/proyecto/apunte.txt "y control de acceso"
- 26. cat /home/ana/proyecto/apunte.txt
- 27. ln /home/ana/proyecto/apunte.txt /home/ana/proyecto/enlace.txt
- 28. stat /home/ana/proyecto/enlace.txt   -> mismo inodo, nlink=2
- 29. chmod 600 /home/ana/proyecto/apunte.txt
- 30. rmdir /home/ana/proyecto             -> DENEGADO: no esta vacio
- 31. rm /home/ana/proyecto/enlace.txt
- 32. rm /home/ana/proyecto/apunte.txt
- 33. rmdir /home/ana/proyecto
- 34. ls -l /home/ana
+ 31. mkdir /home/ana/proyecto
+ 32. touch /home/ana/proyecto/apunte.txt
+ 33. write /home/ana/proyecto/apunte.txt "Tema 4: sistemas de archivos"
+ 34. append /home/ana/proyecto/apunte.txt " y control de acceso"
+ 35. cat /home/ana/proyecto/apunte.txt
+ 36. ln /home/ana/proyecto/apunte.txt /home/ana/proyecto/enlace.txt
+ 37. stat /home/ana/proyecto/enlace.txt   -> mismo inodo, nlink=2
+ 38. chmod 600 /home/ana/proyecto/apunte.txt
+ 39. rmdir /home/ana/proyecto             -> DENEGADO: no esta vacio
+ 40. rm /home/ana/proyecto/enlace.txt
+ 41. rm /home/ana/proyecto/apunte.txt
+ 42. rmdir /home/ana/proyecto
+ 43. ls -l /home/ana
 
 Parte 5 - Persistencia y auditoria
- 35. inodes                     -> tabla de inodos despues de las operaciones
- 36. journal                    -> bitacora con ALLOW/DENY del monitor
- 37. cat /etc/shadow            -> DENEGADO tras cerrar sesion (sin credenciales)
- 38. sync
- 39. unmount
- 40. exit                       -> vuelve a MyShell
+ 44. inodes                     -> tabla de inodos despues de las operaciones
+ 45. logout
+ 46. chmod 777 /etc             -> DENEGADO: requiere sesion activa
+ 47. cat /etc/shadow            -> DENEGADO: requiere sesion activa
+ 48. journal                    -> bitacora con ALLOW/DENY del monitor
+ 49. sync
+ 50. unmount
+ 51. exit                       -> vuelve a MyShell
 COMANDOS

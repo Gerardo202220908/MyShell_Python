@@ -1,0 +1,10 @@
+# Artefactos generados del Entregable 4 (se reconstruyen con make)
+Entregable4/vfs
+Entregable4/vfs.disk
+
+# Archivos temporales de Word
+~$*.docx
+
+# Python
+__pycache__/
+*.pyc

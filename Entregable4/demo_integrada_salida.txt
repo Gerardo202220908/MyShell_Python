@@ -12,7 +12,7 @@ Contenido de Entregable4/integration_test.txt:
   exit
 
 Salida obtenida (idéntica para la versión C; en Python se omite la línea
-"[MyShell] Iniciando/Finalizo" porque main.py despacha directamente):
+[MyShell] Iniciando/Finalizo porque main.py despacha directamente):
 
 lenovo@myshell-c:/home/lenovo/MyShell_Python$ ==========================================================
  VFS-URP -- Sistema de Archivos simulado (i-nodos + ACL)

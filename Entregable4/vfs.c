@@ -6,7 +6,7 @@
  *         un archivo contenedor, autenticacion con hash con salt, permisos
  *         UNIX rwx y ACL por usuario, monitor de referencia y bitacora.
  *
- * Compilacion: gcc -Wall -Wextra -O2 -std=c11 vfs.c -o vfs
+ * Compilacion: gcc -Wall -Wextra -Werror -O2 -std=c11 vfs.c -o vfs
  */
 #define _POSIX_C_SOURCE 200809L
 #include <stdio.h>
@@ -37,8 +37,8 @@
 #define ACL_B           10
 #define ACL_NB          2
 #define JOURNAL_B       12
-#define JOURNAL_NB      2
-#define DATA_B          14
+#define JOURNAL_NB      8
+#define DATA_B          (JOURNAL_B + JOURNAL_NB)
 #define DATA_NB         (NB - DATA_B)
 #define VFS_MAGIC       0x56465331u   /* "VFS1" */
 
@@ -47,6 +47,7 @@
 #define T_LINK          0xA000
 #define PERM_MASK       0x01FF
 #define SETUID_BIT      0x1000
+#define STICKY_BIT      0x0200   /* bit 't' (01000) */
 
 #define P_R             4
 #define P_W             2
@@ -93,6 +94,7 @@ static uint16_t cur_uid = 0xFFFF;
 static uint16_t cur_gid = 0xFFFF;
 static char cur_user[32] = "(invitado)";
 static char journal[JOURNAL_NB * BS];
+static int path_denied = 0;   /* 1 si resolve_path fallo por el monitor */
 
 /* ----------------------------------------------------- io de blocks */
 static uint16_t g16(int b, int o)
@@ -164,9 +166,9 @@ static void super_show(void)
            g16(SUPER_B, S_BITMAP), g16(SUPER_B, S_INODE), g16(SUPER_B, S_NINODES),
            g16(SUPER_B, S_ACL), g16(SUPER_B, S_JOURNAL),
            g16(SUPER_B, S_DATA), g16(SUPER_B, S_NBLOCKS) - g16(SUPER_B, S_DATA));
-    printf("  libres=%u  inodos_usados=%u  diario=%s\n",
+    printf("  libres=%u  inodos_usados=%u  bitacora=%lu B\n",
            g16(SUPER_B, S_FREE), g16(SUPER_B, S_USEDINO),
-           g16(SUPER_B, S_JSTATE) ? "PENDIENTE" : "limpio");
+           (unsigned long)strlen(journal));
 }
 
 /* ------------------------------------------------------------ bitmap */
@@ -309,7 +311,7 @@ static uint16_t new_inode(uint16_t type, uint16_t mode, uint16_t uid, uint16_t g
         uint8_t *p = inode_ptr(i);
         if (p && g16_at(p, 0) == 0) {
             memset(p, 0, INODE_SZ);
-            S_MODE(i, (uint16_t)(type | (mode & PERM_MASK)));
+            S_MODE(i, (uint16_t)(type | (mode & (PERM_MASK | STICKY_BIT))));
             S_UID(i, uid);
             S_GID(i, gid);
             S_NLINK(i, 1);
@@ -333,6 +335,13 @@ static void free_inode(uint16_t ino)
     s16(SUPER_B, S_USEDINO, (uint16_t)(g16(SUPER_B, S_USEDINO) - 1));
 }
 
+/* Reserva un bloque; devuelve 0 (bloque invalido) si no hay espacio. */
+static uint16_t alloc_block_u16(void)
+{
+    int b = alloc_block();
+    return b < 0 ? 0 : (uint16_t)b;
+}
+
 /* ------------------------------------------------- tabla de bloques */
 static int logical_block(uint16_t ino, uint32_t lb, int allocate)
 {
@@ -340,7 +349,7 @@ static int logical_block(uint16_t ino, uint32_t lb, int allocate)
     if (lb < DIRECT_PTRS) {
         ptr = I_DIRECT(ino, (int)lb);
         if (!ptr && allocate) {
-            ptr = (uint16_t)alloc_block();
+            ptr = alloc_block_u16();
             if (ptr) S_DIRECT(ino, (int)lb, ptr);
         }
         return ptr ? ptr : -1;
@@ -350,7 +359,7 @@ static int logical_block(uint16_t ino, uint32_t lb, int allocate)
     if (lb < PTRS_PER_BLK) {
         ptr = I_IND1(ino);
         if (!ptr && allocate) {
-            ptr = (uint16_t)alloc_block();
+            ptr = alloc_block_u16();
             if (ptr) {
                 S_IND1(ino, ptr);
                 memset(fs.block[ptr], 0, BS);
@@ -359,7 +368,7 @@ static int logical_block(uint16_t ino, uint32_t lb, int allocate)
         if (!ptr) return -1;
         uint16_t next = g16(ptr, (int)(lb * 2));
         if (!next && allocate) {
-            next = (uint16_t)alloc_block();
+            next = alloc_block_u16();
             if (next) s16(ptr, (int)(lb * 2), next);
         }
         return next ? next : -1;
@@ -372,7 +381,7 @@ static int logical_block(uint16_t ino, uint32_t lb, int allocate)
         return -1;
     ptr = I_IND2(ino);
     if (!ptr && allocate) {
-        ptr = (uint16_t)alloc_block();
+        ptr = alloc_block_u16();
         if (ptr) {
             S_IND2(ino, ptr);
             memset(fs.block[ptr], 0, BS);
@@ -381,7 +390,7 @@ static int logical_block(uint16_t ino, uint32_t lb, int allocate)
     if (!ptr) return -1;
     uint16_t mid = g16(ptr, (int)(l1 * 2));
     if (!mid && allocate) {
-        mid = (uint16_t)alloc_block();
+        mid = alloc_block_u16();
         if (mid) {
             s16(ptr, (int)(l1 * 2), mid);
             memset(fs.block[mid], 0, BS);
@@ -390,7 +399,7 @@ static int logical_block(uint16_t ino, uint32_t lb, int allocate)
     if (!mid) return -1;
     uint16_t next = g16(mid, (int)(l2 * 2));
     if (!next && allocate) {
-        next = (uint16_t)alloc_block();
+        next = alloc_block_u16();
         if (next) s16(mid, (int)(l2 * 2), next);
     }
     return next ? next : -1;
@@ -437,20 +446,67 @@ static void truncate_file(uint16_t ino)
     S_MTIME(ino, now32());
 }
 
+/* Bloques (datos + indirectos) que ya posee el inodo. */
+static uint32_t blocks_owned(uint16_t ino)
+{
+    uint32_t n = 0;
+    for (int k = 0; k < DIRECT_PTRS; k++)
+        if (I_DIRECT(ino, k)) n++;
+    uint16_t i1 = I_IND1(ino);
+    if (i1) {
+        n++;
+        for (int k = 0; k < PTRS_PER_BLK; k++)
+            if (g16(i1, k * 2)) n++;
+    }
+    uint16_t i2 = I_IND2(ino);
+    if (i2) {
+        n++;
+        for (int k = 0; k < PTRS_PER_BLK; k++) {
+            uint16_t mid = g16(i2, k * 2);
+            if (!mid) continue;
+            n++;
+            for (int j = 0; j < PTRS_PER_BLK; j++)
+                if (g16(mid, j * 2)) n++;
+        }
+    }
+    return n;
+}
+
+/* Bloques totales (datos + indirectos) que necesita un archivo de 'size' B. */
+static uint32_t blocks_required(uint32_t size)
+{
+    uint32_t nb = (size + BS - 1) / BS;
+    uint32_t req = nb;
+    if (nb > DIRECT_PTRS) {
+        req++;                                   /* indirecto simple */
+        if (nb > DIRECT_PTRS + PTRS_PER_BLK) {
+            uint32_t rest = nb - DIRECT_PTRS - PTRS_PER_BLK;
+            req += 1 + (rest + PTRS_PER_BLK - 1) / PTRS_PER_BLK;
+        }
+    }
+    return req;
+}
+
+/*
+ * Escribe (o anexa) texto. Antes de tocar nada verifica que haya espacio:
+ * si no cabe devuelve -1 y el archivo queda intacto (sin truncados a medias).
+ */
 static int file_write(uint16_t ino, const char *data, int append)
 {
     if (!data) return -1;
     size_t len = strlen(data);
-    uint32_t start = 0;
-    if (append) {
-        start = I_SIZE(ino);
-    } else {
+    uint32_t start = append ? I_SIZE(ino) : 0;
+    uint64_t end64 = (uint64_t)start + len;
+    uint64_t max_blocks = (uint64_t)DIRECT_PTRS + PTRS_PER_BLK +
+                          (uint64_t)PTRS_PER_BLK * PTRS_PER_BLK;
+    if (end64 > max_blocks * BS)
+        return -1;
+    uint32_t end = (uint32_t)end64;
+    if (blocks_required(end) > (uint32_t)g16(SUPER_B, S_FREE) + blocks_owned(ino))
+        return -1;
+
+    if (!append)
         truncate_file(ino);
-    }
-    uint32_t end = start + (uint32_t)len;
-    uint32_t old_size = I_SIZE(ino);
-    if (end > old_size)
-        S_SIZE(ino, end);
     size_t done = 0;
     while (done < len) {
         uint32_t pos = start + (uint32_t)done;
@@ -466,6 +522,8 @@ static int file_write(uint16_t ino, const char *data, int append)
         dirty = 1;
         done += chunk;
     }
+    if (end > I_SIZE(ino))
+        S_SIZE(ino, end);
     S_MTIME(ino, now32());
     return 0;
 }
@@ -513,16 +571,16 @@ static int acl_get(uint16_t ino, uint16_t uid)
     return -1;
 }
 
-static void acl_set(uint16_t ino, uint16_t uid, uint8_t mask)
+static int acl_set(uint16_t ino, uint16_t uid, uint8_t mask)
 {
     uint8_t *p = acl_ptr(ino);
-    if (!p) return;
+    if (!p) return 0;
     for (int i = 0; i < ACL_MAX; i++) {
         uint16_t u = (uint16_t)(p[i * 4] | (p[i * 4 + 1] << 8));
         if (u && u == uid) {
-            p[i * 4 + 2] = mask;
+            p[i * 4 + 2] = (uint8_t)(mask & 7);
             dirty = 1;
-            return;
+            return 1;
         }
     }
     for (int i = 0; i < ACL_MAX; i++) {
@@ -533,9 +591,10 @@ static void acl_set(uint16_t ino, uint16_t uid, uint8_t mask)
             p[i * 4 + 2] = (uint8_t)(mask & 7);
             p[i * 4 + 3] = 0;
             dirty = 1;
-            return;
+            return 1;
         }
     }
+    return 0;   /* ACL llena */
 }
 
 static int acl_del(uint16_t ino, uint16_t uid)
@@ -570,19 +629,39 @@ static void set_principal(const char *name, uint16_t uid, uint16_t gid)
 
 static void audit(const char *op, const char *path, int granted)
 {
-    size_t n = strlen(journal);
-    if (n > JOURNAL_NB * BS - 160)
+    /* el recorrido de rutas exitoso es ruido: solo se registran las denegaciones */
+    if (granted && strcmp(op, "buscar_ruta") == 0)
         return;
-    snprintf(journal + n, JOURNAL_NB * BS - n, "%-8s|%-14s|%-28s|%s\n",
-             proc_user, op, path ? path : "-", granted ? "ALLOW" : "DENY");
-    journal_save();
 
+    char line[128];
+    int l = snprintf(line, sizeof(line), "%-10.10s|%-16.16s|%-36.36s|%s\n",
+                     proc_user, op, path ? path : "-", granted ? "ALLOW" : "DENY");
+    if (l < 0 || (size_t)l >= sizeof(line))
+        return;
+
+    /* 1) archivo de auditoria: se escribe SIEMPRE, sin limite */
     FILE *fp = fopen(LOG_NAME, "a");
     if (fp) {
-        fprintf(fp, "%-8s|%-14s|%-28s|%s\n",
-                proc_user, op, path ? path : "-", granted ? "ALLOW" : "DENY");
+        fputs(line, fp);
         fclose(fp);
     }
+
+    /* 2) diario en disco: buffer circular; si se llena se descartan las
+          lineas mas antiguas (nunca se pierden los eventos recientes) */
+    size_t cap = sizeof(journal);
+    size_t n = strlen(journal);
+    while (n + (size_t)l + 1 > cap) {
+        char *nl = strchr(journal, '\n');
+        if (!nl) {
+            journal[0] = '\0';
+            n = 0;
+            break;
+        }
+        memmove(journal, nl + 1, strlen(nl + 1) + 1);
+        n = strlen(journal);
+    }
+    memcpy(journal + n, line, (size_t)l + 1);
+    journal_save();
 }
 
 static const char *user_name(uint16_t uid)
@@ -603,11 +682,17 @@ static void mode_string(uint16_t ino, char out[12])
         int bit = 8 - i;
         out[1 + i] = (m & (1u << bit)) ? bits[i % 3] : '-';
     }
-    out[10] = (m & SETUID_BIT) ? 's' : '\0';
+    if (m & STICKY_BIT)
+        out[9] = (m & 1) ? 't' : 'T';
+    out[10] = '\0';
     out[11] = '\0';
 }
 
 /* ------------------------------------------- monitor de referencia */
+/*
+ * Orden de evaluacion (como POSIX ACL): root -> propietario -> entrada ACL de
+ * usuario (reemplaza a grupo/otros) -> grupo -> otros.
+ */
 static int effective_rights(uint16_t ino)
 {
     if (proc_uid == 0xFFFF)
@@ -615,18 +700,14 @@ static int effective_rights(uint16_t ino)
     if (proc_uid == 0)
         return 7;
     uint16_t mode = I_MODE(ino);
+    if (I_UID(ino) == proc_uid)
+        return (mode >> 6) & 7;
     int acl = acl_get(ino, proc_uid);
-    int bits;
-    if (I_UID(ino) == proc_uid) {
-        bits = (mode >> 6) & 7;
-    } else if (I_GID(ino) == proc_gid || acl >= 0) {
-        bits = (mode >> 3) & 7;
-        if (acl >= 0)
-            bits |= acl;
-    } else {
-        bits = mode & 7;
-    }
-    return bits;
+    if (acl >= 0)
+        return acl & 7;
+    if (I_GID(ino) == proc_gid)
+        return (mode >> 3) & 7;
+    return mode & 7;
 }
 
 static int monitor(uint16_t ino, int need, const char *op, const char *path)
@@ -804,6 +885,7 @@ static int resolve_path(const char *path, uint16_t *ino_out,
                         uint16_t *parent_out, char leaf_out[NAME_MAX_LEN])
 {
     char abs[MAX_PATH];
+    path_denied = 0;
     normalize_path(path, abs);
     uint16_t cur = 1;
     uint16_t parent = 1;
@@ -822,7 +904,8 @@ static int resolve_path(const char *path, uint16_t *ino_out,
             break;
         }
         char *next = strtok(NULL, "/");
-        if (next && !monitor(cur, P_X, "buscar_ruta", abs)) {
+        if (!monitor(cur, P_X, "buscar_ruta", abs)) {
+            path_denied = 1;
             cur = 0;
             break;
         }
@@ -853,6 +936,12 @@ static int resolve_parent(const char *path, uint16_t *parent_out,
     char *slash = strrchr(abs, '/');
     if (!slash || !slash[1])
         return -1;
+    if (strlen(slash + 1) >= NAME_MAX_LEN) {
+        printf("Error: nombre demasiado largo (maximo %d caracteres): %s\n",
+               NAME_MAX_LEN - 1, slash + 1);
+        path_denied = 1;
+        return -1;
+    }
     char leaf[NAME_MAX_LEN];
     snprintf(leaf, sizeof(leaf), "%s", slash + 1);
     char parent_path[MAX_PATH * 2];
@@ -897,6 +986,10 @@ static void cmd_mkfs(void)
 {
     memset(&fs, 0, sizeof(fs));
     memset(journal, 0, sizeof(journal));
+    {   /* mkfs empieza un registro de auditoria nuevo */
+        FILE *lg = fopen(LOG_NAME, "w");
+        if (lg) fclose(lg);
+    }
     super_init();
     for (int b = 0; b < DATA_B; b++)
         bit_set(b, 1);
@@ -912,14 +1005,22 @@ static void cmd_mkfs(void)
     uint16_t ua = new_inode(T_DIR, 0700, 1000, 1000);
     uint16_t ub = new_inode(T_DIR, 0700, 1001, 1001);
     uint16_t uc = new_inode(T_DIR, 0700, 1002, 1002);
-    uint16_t shared = new_inode(T_DIR, 0777, 0, 0);
+    uint16_t shared = new_inode(T_DIR, 01777, 0, 0);   /* sticky, como /tmp */
     uint16_t pub = new_inode(T_FILE, 0666, 0, 0);
     uint16_t conf = new_inode(T_FILE, 0600, 0, 0);
     uint16_t notas = new_inode(T_FILE, 0644, 1000, 1000);
     uint16_t prog = new_inode(T_FILE, 0640, 1001, 1001);
 
-    file_write(passw, "root:x:0:0\nanapass:x:1000:1000\nbobpass:x:1001:1001\n", 0);
-    file_write(shadow, "root:RT:3a6590cb822a3391\nana:AN:3024ac0cf8ec1b20\n", 0);
+    char pw[256] = "", sh[256] = "";
+    for (int i = 0; i < NUSERS; i++) {
+        size_t la = strlen(pw), lb = strlen(sh);
+        snprintf(pw + la, sizeof(pw) - la, "%s:x:%u:%u\n",
+                 USERS[i].name, USERS[i].uid, USERS[i].gid);
+        snprintf(sh + lb, sizeof(sh) - lb, "%s:%s:%016llx\n", USERS[i].name,
+                 USERS[i].salt, (unsigned long long)USERS[i].hash);
+    }
+    file_write(passw, pw, 0);
+    file_write(shadow, sh, 0);
     file_write(pub, "Archivo publico del directorio compartido.\n", 0);
     file_write(conf, "Clave confidencial: SO-2026-II-URP\n", 0);
     file_write(notas, "Hola, soy ana. Este archivo vive en el disco virtual.\n", 0);
@@ -970,7 +1071,8 @@ static void cmd_mount(void)
         fclose(disk_fp);
     disk_fp = fopen(DISK_NAME, "r+b");
     if (!disk_fp) {
-        printf("Error: no existe '%s'. Ejecute 'mkfs' primero.\n", DISK_NAME);
+        if (!path_denied)
+            printf("Error: no existe '%s'. Ejecute 'mkfs' primero.\n", DISK_NAME);
         return;
     }
     if (fread(fs.block, BS, NB, disk_fp) != NB) {
@@ -1010,6 +1112,13 @@ static void cmd_unmount(void)
     fclose(disk_fp);
     disk_fp = NULL;
     mounted = 0;
+    logged = 0;
+    cur_uid = 0xFFFF;
+    cur_gid = 0xFFFF;
+    snprintf(cur_user, sizeof(cur_user), "(invitado)");
+    set_principal("(invitado)", 0xFFFF, 0xFFFF);
+    cwd_ino = 1;
+    snprintf(cwd_path, sizeof(cwd_path), "/");
     printf("unmount: cambios sincronizados en '%s'.\n", DISK_NAME);
 }
 
@@ -1071,7 +1180,8 @@ static void cmd_cd(char **a)
     }
     uint16_t ino;
     if (resolve_path(a[1], &ino, NULL, NULL) != 0 || !is_dir(ino)) {
-        printf("cd: no existe o no es directorio: %s\n", a[1]);
+        if (!path_denied)
+            printf("cd: no existe o no es directorio: %s\n", a[1]);
         return;
     }
     if (!monitor(ino, P_X, "cd", a[1]))
@@ -1095,7 +1205,8 @@ static void cmd_ls(char **a)
     }
     uint16_t ino;
     if (resolve_path(path, &ino, NULL, NULL) != 0) {
-        printf("ls: ruta no encontrada: %s\n", path);
+        if (!path_denied)
+            printf("ls: ruta no encontrada: %s\n", path);
         return;
     }
     if (!monitor(ino, P_R, "leer_directorio", path))
@@ -1114,13 +1225,14 @@ static void cmd_stat(char **a)
     }
     uint16_t ino;
     if (resolve_path(a[1], &ino, NULL, NULL) != 0) {
-        printf("stat: no existe: %s\n", a[1]);
+        if (!path_denied)
+            printf("stat: no existe: %s\n", a[1]);
         return;
     }
     char m[12];
     mode_string(ino, m);
     printf("Inodo %u  tipo=0x%04X  modo %s (0%03o permisos)  uid=%s(%u) gid=%u\n",
-           ino, I_MODE(ino) & 0xF000, m, I_MODE(ino) & PERM_MASK,
+           ino, I_MODE(ino) & 0xF000, m, I_MODE(ino) & (PERM_MASK | STICKY_BIT),
            user_name(I_UID(ino)), I_UID(ino), I_GID(ino));
     printf("  tamano=%u B  enlaces=%u  mtime=%u  ctime=%u\n",
            I_SIZE(ino), I_NLINK(ino), I_MTIME(ino), I_CTIME(ino));
@@ -1152,7 +1264,8 @@ static void cmd_cat(char **a)
     }
     uint16_t ino;
     if (resolve_path(a[1], &ino, NULL, NULL) != 0) {
-        printf("cat: no existe: %s\n", a[1]);
+        if (!path_denied)
+            printf("cat: no existe: %s\n", a[1]);
         return;
     }
     if (is_dir(ino)) {
@@ -1175,16 +1288,17 @@ static void cmd_create(char **a, int is_dir)
     uint16_t parent;
     char leaf[NAME_MAX_LEN];
     if (resolve_parent(a[1], &parent, leaf) != 0) {
-        printf("%s: el directorio padre no existe: %s\n",
-               is_dir ? "mkdir" : "touch", a[1]);
-        return;
-    }
-    if (dir_find(parent, leaf)) {
-        printf("%s: ya existe: %s\n", is_dir ? "mkdir" : "touch", a[1]);
+        if (!path_denied)
+            printf("%s: el directorio padre no existe: %s\n",
+                   is_dir ? "mkdir" : "touch", a[1]);
         return;
     }
     if (!monitor(parent, P_W | P_X, "crear_entrada", a[1]))
         return;
+    if (dir_find(parent, leaf)) {
+        printf("%s: ya existe: %s\n", is_dir ? "mkdir" : "touch", a[1]);
+        return;
+    }
     uint16_t ino = new_inode(is_dir ? T_DIR : T_FILE,
                              is_dir ? 0755 : 0644, proc_uid, proc_gid);
     if (!ino) {
@@ -1210,7 +1324,8 @@ static void cmd_write(char **a, int append)
     }
     uint16_t ino;
     if (resolve_path(a[1], &ino, NULL, NULL) != 0) {
-        printf("%s: no existe: %s\n", append ? "append" : "write", a[1]);
+        if (!path_denied)
+            printf("%s: no existe: %s\n", append ? "append" : "write", a[1]);
         return;
     }
     if (is_dir(ino)) {
@@ -1227,6 +1342,20 @@ static void cmd_write(char **a, int append)
     printf("Escrito en '%s' (%u bytes totales).\n", a[1], I_SIZE(ino));
 }
 
+/* Directorio con sticky bit: solo root, dueno del dir o dueno del archivo borran. */
+static int sticky_ok(uint16_t parent, uint16_t ino, const char *path)
+{
+    if ((I_MODE(parent) & STICKY_BIT) && proc_uid != 0 &&
+        proc_uid != I_UID(parent) && proc_uid != I_UID(ino)) {
+        audit("eliminar_sticky", path, 0);
+        printf("[MONITOR] DENEGADO: %s no puede eliminar %s "
+               "(directorio con sticky bit, propietario=%s)\n",
+               proc_user, path, user_name(I_UID(ino)));
+        return 0;
+    }
+    return 1;
+}
+
 static void cmd_remove(char **a, int dir_mode)
 {
     if (!require_mount())
@@ -1238,12 +1367,16 @@ static void cmd_remove(char **a, int dir_mode)
     uint16_t parent, ino = 0;
     char leaf[NAME_MAX_LEN];
     if (resolve_parent(a[1], &parent, leaf) != 0) {
-        printf("%s: no existe: %s\n", dir_mode ? "rmdir" : "rm", a[1]);
+        if (!path_denied)
+            printf("%s: no existe: %s\n", dir_mode ? "rmdir" : "rm", a[1]);
         return;
     }
+    if (!monitor(parent, P_W | P_X, "eliminar_entrada", a[1]))
+        return;
     ino = dir_find(parent, leaf);
     if (!ino) {
-        printf("%s: no existe: %s\n", dir_mode ? "rmdir" : "rm", a[1]);
+        if (!path_denied)
+            printf("%s: no existe: %s\n", dir_mode ? "rmdir" : "rm", a[1]);
         return;
     }
     if (dir_mode && !is_dir(ino)) {
@@ -1254,7 +1387,7 @@ static void cmd_remove(char **a, int dir_mode)
         printf("rm: es un directorio, use rmdir: %s\n", a[1]);
         return;
     }
-    if (!monitor(parent, P_W | P_X, "eliminar_entrada", a[1]))
+    if (!sticky_ok(parent, ino, a[1]))
         return;
     if (dir_mode && !dir_empty(ino)) {
         printf("rmdir: el directorio no esta vacio: %s\n", a[1]);
@@ -1274,6 +1407,21 @@ static void cmd_remove(char **a, int dir_mode)
     printf("Eliminado: %s\n", a[1]);
 }
 
+/* chmod/setacl: solo el propietario o root; un invitado nunca. */
+static int owner_or_root(uint16_t ino, const char *op, const char *path)
+{
+    if (proc_uid == 0xFFFF) {
+        audit(op, path, 0);
+        printf("[MONITOR] DENEGADO: '%s' requiere sesion activa (login).\n", op);
+        return 0;
+    }
+    if (proc_uid == 0 || proc_uid == I_UID(ino))
+        return 1;
+    audit(op, path, 0);
+    printf("%s: permiso denegado: solo el propietario o root pueden hacerlo.\n", op);
+    return 0;
+}
+
 static void cmd_chmod(char **a)
 {
     if (!require_mount())
@@ -1284,20 +1432,20 @@ static void cmd_chmod(char **a)
     }
     char *end = NULL;
     long mode = strtol(a[1], &end, 8);
-    if (*end || mode < 0 || mode > 0777) {
+    if (*end || mode < 0 || mode > 01777) {
         printf("chmod: modo octal invalido: %s\n", a[1]);
         return;
     }
     uint16_t ino;
     if (resolve_path(a[2], &ino, NULL, NULL) != 0) {
-        printf("chmod: no existe: %s\n", a[2]);
+        if (!path_denied)
+            printf("chmod: no existe: %s\n", a[2]);
         return;
     }
-    if (proc_uid != 0xFFFF && proc_uid != 0 && proc_uid != I_UID(ino)) {
-        monitor(ino, P_W, "chmod", a[2]);
+    if (!owner_or_root(ino, "chmod", a[2]))
         return;
-    }
-    uint16_t m = (uint16_t)((I_MODE(ino) & ~(uint16_t)PERM_MASK) | (uint16_t)mode);
+    uint16_t m = (uint16_t)((I_MODE(ino) & ~(uint16_t)(PERM_MASK | STICKY_BIT)) |
+                            (uint16_t)mode);
     S_MODE(ino, m);
     S_CTIME(ino, now32());
     audit("chmod", a[2], 1);
@@ -1319,7 +1467,8 @@ static void cmd_chown(char **a)
     }
     uint16_t ino;
     if (resolve_path(a[2], &ino, NULL, NULL) != 0) {
-        printf("chown: no existe: %s\n", a[2]);
+        if (!path_denied)
+            printf("chown: no existe: %s\n", a[2]);
         return;
     }
     for (int i = 0; i < NUSERS; i++) {
@@ -1345,7 +1494,8 @@ static void cmd_acl(char **a, int set_mode)
     }
     uint16_t ino;
     if (resolve_path(a[1], &ino, NULL, NULL) != 0) {
-        printf("acl: no existe: %s\n", a[1]);
+        if (!path_denied)
+            printf("acl: no existe: %s\n", a[1]);
         return;
     }
     uint16_t uid = 0xFFFF;
@@ -1379,21 +1529,23 @@ static void cmd_acl(char **a, int set_mode)
         printf("Uso: setacl <ruta> <usuario> <rwx>\n");
         return;
     }
-    if (proc_uid != 0xFFFF && proc_uid != 0 && proc_uid != I_UID(ino)) {
-        monitor(ino, P_W, "setacl", a[1]);
+    if (!owner_or_root(ino, "setacl", a[1]))
         return;
-    }
     uint8_t mask = 0;
     for (char *p = a[3]; *p; p++) {
         if (*p == 'r') mask |= P_R;
         else if (*p == 'w') mask |= P_W;
         else if (*p == 'x') mask |= P_X;
+        else if (*p == '-') { /* sin permiso en esa posicion */ }
         else {
             printf("setacl: mascara invalida: %s\n", a[3]);
             return;
         }
     }
-    acl_set(ino, uid, mask);
+    if (!acl_set(ino, uid, mask)) {
+        printf("setacl: la ACL de '%s' esta llena (maximo %d entradas).\n", a[1], ACL_MAX);
+        return;
+    }
     audit("setacl", a[1], 1);
     printf("ACL actualizada: %s -> %s = %03o\n", a[1], a[2], (unsigned)mask);
 }
@@ -1409,7 +1561,8 @@ static void cmd_link(char **a)
     uint16_t ino, parent;
     char leaf[NAME_MAX_LEN];
     if (resolve_path(a[1], &ino, NULL, NULL) != 0) {
-        printf("ln: no existe: %s\n", a[1]);
+        if (!path_denied)
+            printf("ln: no existe: %s\n", a[1]);
         return;
     }
     if (is_dir(ino)) {
@@ -1417,17 +1570,22 @@ static void cmd_link(char **a)
         return;
     }
     if (resolve_parent(a[2], &parent, leaf) != 0) {
-        printf("ln: el directorio destino no existe: %s\n", a[2]);
-        return;
-    }
-    if (dir_find(parent, leaf)) {
-        printf("ln: ya existe el destino: %s\n", a[2]);
+        if (!path_denied)
+            if (!path_denied)
+            printf("ln: el directorio destino no existe: %s\n", a[2]);
         return;
     }
     if (!monitor(parent, P_W | P_X, "crear_enlace", a[2]))
         return;
+    if (dir_find(parent, leaf)) {
+        printf("ln: ya existe el destino: %s\n", a[2]);
+        return;
+    }
+    if (!dir_add(parent, leaf, ino, 2)) {
+        printf("ln: no se pudo agregar la entrada al directorio.\n");
+        return;
+    }
     S_NLINK(ino, (uint16_t)(I_NLINK(ino) + 1));
-    dir_add(parent, leaf, ino, 2);
     audit("ln", a[2], 1);
     printf("Enlace duro creado: %s -> inodo %u (nlink=%u)\n", leaf, ino, I_NLINK(ino));
 }
